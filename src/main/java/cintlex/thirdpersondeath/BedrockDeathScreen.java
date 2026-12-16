@@ -4,14 +4,16 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.ActiveTextCollector;
 import net.minecraft.client.gui.TextAlignment;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 
-public class BedrockDeathScreen extends Screen {
+public class BedrockDeathScreen extends DeathScreen {
     private static final int TITLE_SCALE = 2;
 
     private int delayTicker;
@@ -27,15 +29,14 @@ public class BedrockDeathScreen extends Screen {
 
     private static final long FADE_START_DELAY_MS = 1000; // reduced delay before UI fade in starts
 
-    public BedrockDeathScreen(Component causeOfDeath, boolean hardcore) {
-        super(Component.translatable(hardcore ? "deathScreen.title.hardcore" : "deathScreen.title"));
+    public BedrockDeathScreen(Component causeOfDeath, boolean hardcore, LocalPlayer player) {
+        super(causeOfDeath, hardcore, player);
         this.causeOfDeath = causeOfDeath;
         this.hardcore = hardcore;
     }
 
     @Override
     protected void init() {
-        super.init();
         this.delayTicker = 0;
         this.buttonsActive = false;
 
@@ -73,7 +74,6 @@ public class BedrockDeathScreen extends Screen {
 
     @Override
     public void tick() {
-        super.tick();
         if (this.uiFadeStart == 0) {
             this.uiFadeStart = System.currentTimeMillis();
         }
@@ -102,7 +102,7 @@ public class BedrockDeathScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor gfx) {
         extractDeathBackground(gfx, this.width, this.height);
         // Vanilla buttons - no custom drawing (texture packs can override colors)
     }
@@ -119,8 +119,12 @@ public class BedrockDeathScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(gfx, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor gfx) {
+        for (var child : this.children()) {
+            if (child instanceof Renderable renderable) {
+                renderable.extractRenderState(gfx);
+            }
+        }
 
         ActiveTextCollector collector = gfx.textRenderer(GuiGraphicsExtractor.HoveredTextEffects.TOOLTIP_AND_CURSOR);
         this.visitText(collector);

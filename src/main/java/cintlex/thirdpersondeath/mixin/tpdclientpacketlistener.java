@@ -3,6 +3,7 @@ package cintlex.thirdpersondeath.mixin;
 import cintlex.thirdpersondeath.BedrockDeathScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -37,7 +38,13 @@ public class tpdclientpacketlistener {
             }
             final var deathMessage = packet.message();
             final boolean isHardcore = hardcore;
-            client.execute(() -> client.setScreenAndShow(new BedrockDeathScreen(deathMessage, isHardcore)));
+            final LocalPlayer player = client.player;
+            client.execute(() -> {
+                LocalPlayer deadPlayer = player != null ? player : client.player;
+                if (deadPlayer != null) {
+                    client.setScreenAndShow(new BedrockDeathScreen(deathMessage, isHardcore, deadPlayer));
+                }
+            });
             ci.cancel();
         }
     }

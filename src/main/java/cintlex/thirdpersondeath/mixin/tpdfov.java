@@ -6,19 +6,19 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Camera.class)
 public class tpdfov {
 	@Shadow private boolean detached;
-	@Shadow private float yRot;
-	@Shadow private float xRot;
 	@Shadow private Vec3 position;
 	@Shadow private net.minecraft.world.entity.Entity entity;
 
-	@Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
-	private void scalefovondeathscreen(CallbackInfoReturnable<Float> cir) {
+	// 26.4 bakes FOV into the projection matrix inside calculateFov; getFov() only reads that field.
+	@Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
+	private void scalefovondeathscreen(float partialTick, CallbackInfoReturnable<Float> cir) {
 		if (ThirdPersonDeath.isZoom()) {
 			float progress = ThirdPersonDeath.zoomprogress();
 			float fovs = 90.0f;
@@ -28,16 +28,22 @@ public class tpdfov {
 		}
 	}
 
-	// Apply cinematic tilt (lean) after the camera has done its normal rotation setup.
-	// This gives the Bedrock-style slight held tilt in third person.
-	@Inject(method = "setRotation", at = @At("RETURN"))
-	private void applyCinematicDeathTilt(float originalYRot, float originalXRot, CallbackInfo ci) {
-		if (ThirdPersonDeath.isZoom() && detached) {
-			float tilt = ThirdPersonDeath.getTilt();
-			// Yaw + pitch drift for cinematic lean
-			this.yRot += tilt * 0.85f;
-			this.xRot += tilt * 0.2f;
+	// setRotation writes the view quaternion from its arguments. Changing the fields afterwards
+	// no longer moves the camera, so the lean has to be applied to the angles themselves.
+	@ModifyVariable(method = "setRotation", at = @At("HEAD"), ordinal = 0, argsOnly = true)
+	private float tiltDeathYaw(float yRot) {
+		if (ThirdPersonDeath.isZoom() && this.detached) {
+			return yRot + ThirdPersonDeath.getTilt() * 0.85f;
 		}
+		return yRot;
+	}
+
+	@ModifyVariable(method = "setRotation", at = @At("HEAD"), ordinal = 1, argsOnly = true)
+	private float tiltDeathPitch(float xRot) {
+		if (ThirdPersonDeath.isZoom() && this.detached) {
+			return xRot + ThirdPersonDeath.getTilt() * 0.2f;
+		}
+		return xRot;
 	}
 
 	@Inject(method = "update", at = @At("RETURN"))
